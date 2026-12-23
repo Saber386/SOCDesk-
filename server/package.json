@@ -7,7 +7,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "monitor": "node collectors/synthetic-monitor.js"
+    "monitor": "node collectors/synthetic-monitor.js",
+    "device-agent": "node collectors/device-agent/index.js"
   },
   "license": "MIT",
   "dependencies": {

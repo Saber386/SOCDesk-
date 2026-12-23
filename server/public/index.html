@@ -40,6 +40,10 @@
   .alert-row button{background:none;border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer}
   .alert-row button:hover{color:var(--text);border-color:var(--accent)}
   .alert-row.resolved{opacity:.45}
+  .feed-filters{display:flex;gap:6px;margin-bottom:10px}
+  .filter-btn{background:none;border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:3px 10px;font-size:12px;cursor:pointer}
+  .filter-btn.active{color:var(--text);border-color:var(--accent);background:rgba(77,163,255,.1)}
+  tr.src-device{background:rgba(232,179,57,.06)}
   #feed{max-height:420px;overflow:auto}
   #alerts{max-height:560px;overflow:auto}
   canvas{max-height:160px}
@@ -67,6 +71,11 @@
 
     <div class="card">
       <h2>Live event feed</h2>
+      <div class="feed-filters">
+        <button class="filter-btn active" data-filter="all">all</button>
+        <button class="filter-btn" data-filter="web">web</button>
+        <button class="filter-btn" data-filter="device">device</button>
+      </div>
       <div id="feed">
         <table>
           <thead><tr><th>time</th><th>source</th><th>ip</th><th>method</th><th>path</th><th>status</th><th>ms</th><th>user agent</th></tr></thead>
@@ -95,8 +104,15 @@ function statusClass(s){
   return 's2xx';
 }
 
+let feedFilter = 'all';
+const isDeviceSource = (source) => String(source||'').startsWith('device-');
+
 function addEventRow(e){
   const tr = document.createElement('tr');
+  const device = isDeviceSource(e.source);
+  tr.dataset.kind = device ? 'device' : 'web';
+  if (device) tr.classList.add('src-device');
+  if (feedFilter !== 'all' && tr.dataset.kind !== feedFilter) tr.style.display = 'none';
   tr.innerHTML = `
     <td>${new Date(e.ts).toLocaleTimeString()}</td>
     <td>${e.source||''}</td>
@@ -109,6 +125,17 @@ function addEventRow(e){
   feedBody.prepend(tr);
   while (feedBody.rows.length > 200) feedBody.deleteRow(-1);
 }
+
+document.querySelectorAll('.filter-btn').forEach((btn) => {
+  btn.onclick = () => {
+    document.querySelectorAll('.filter-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    feedFilter = btn.dataset.filter;
+    Array.from(feedBody.rows).forEach((row) => {
+      row.style.display = (feedFilter === 'all' || row.dataset.kind === feedFilter) ? '' : 'none';
+    });
+  };
+});
 
 function alertRow(a){
   const div = document.createElement('div');
