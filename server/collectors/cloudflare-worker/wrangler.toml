@@ -1,8 +1,0 @@
-name = "socdesk-traffic-collector"
-main = "worker.js"
-compatibility_date = "2026-01-01"
-
-# Set these before deploying (or move INGEST_TOKEN to a secret with
-# `wrangler secret put INGEST_TOKEN` instead of committing it here):
-[vars]
-MANAGER_URL = "https://your-socdesk-manager.example.com"

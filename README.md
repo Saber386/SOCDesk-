@@ -1,84 +1,142 @@
 # SOCDesk
 
-A small SIEM: it collects real web traffic and host activity, stores them, runs a rule engine over them in real time, and shows everything on a live dashboard. Two kinds of sources feed the same manager: web collectors (traffic to a site) and the device agent (activity on the machine it runs on).
+A small incident management platform for a security operations centre (SOC). Analysts record incidents,
+investigate them together, map them to MITRE ATT&CK and keep an audit trail. An optional collector opens
+incidents automatically from a Linux machine's logs.
 
-**Status:** working first version. Manager (ingest API + rule engine + dashboard) is live and tested end to end against a real site and against this machine's own process/network/auth/file activity. No authentication/incident-assignment layer yet — see **Roadmap** below for what's next.
+## Features
 
-Built the same way as my [Wazuh SIEM lab](https://github.com/Saber386/SIEM_Lab_with_Wazuh), but for a public website instead of endpoints: a central manager that ingests events from agents/collectors, detects things with rules, and visualizes it live.
+### Incidents
+- Create and edit incidents with severity, type, source, affected asset and source/destination IP
+- Track status: Open, Investigating, Contained, Resolved
+- Assign incidents to analysts and record remediation notes
+- Search by title, asset, IP or `INC-` number, and filter by status, severity, type, assignee or bookmark
+- Bookmark the incidents you are following
 
-## How it's put together
+### Investigation
+- Comments visible to everyone, and internal notes visible only to analysts and admins
+- Link MITRE ATT&CK Enterprise techniques to an incident
+- Activity history on every incident
 
+### Overview and administration
+- Dashboard of incidents by status, severity and type, plus those assigned to you or to nobody
+- User management: search accounts, change roles, activate or deactivate
+- Audit log of sign-ins, incident changes and role changes
+- System logs: a live view of the systemd journal of the machine running the API (admins only)
+
+### Accounts and security
+- Passwords hashed with bcrypt, sessions with expiring JSON Web Tokens
+- Role-based access checked by the API
+- Rate limiting, with a stricter limit on failed sign-ins
+- Input validation with Zod and security headers with Helmet
+- Change your name, job title, department, email or password from your profile
+
+### Laptop collector
+| It watches for | Opens an incident after | Severity | ATT&CK |
+| --- | --- | --- | --- |
+| Failed SSH logins from one address | 5 in 10 minutes | High | T1110 |
+| Failed `sudo` passwords by one user, or a user not in sudoers | 3 in 10 minutes | Medium | T1548.003 |
+
+While an incident is unresolved, new attempts are added to it as internal notes.
+
+## Roles
+
+New accounts start as Viewer.
+
+| Action | Viewer | Analyst | Admin |
+| --- | --- | --- | --- |
+| View the dashboard, incidents and comments, bookmark | Yes | Yes | Yes |
+| Create and edit incidents, comment, link techniques, see internal notes | No | Yes | Yes |
+| Delete incidents, manage users, audit log, system logs | No | No | Yes |
+
+## Built with
+
+- **Frontend:** React, React Router, Vite
+- **API:** Node.js, Express, Prisma, Zod
+- **Database:** PostgreSQL
+- **Tests:** Vitest and Supertest for the API, `node:test` for the collector
+
+## Getting started
+
+You need Node.js 22 or newer and PostgreSQL.
+
+### 1. Database and API
+
+Create two empty databases, one for the app and one whose name ends in `_test`. Then create `server/.env`:
+
+```ini
+NODE_ENV=development
+PORT=5000
+DATABASE_URL="postgresql://USER:PASSWORD@127.0.0.1:5432/socdesk?schema=public"
+DATABASE_URL_TEST="postgresql://USER:PASSWORD@127.0.0.1:5432/socdesk_test?schema=public"
+JWT_SECRET="a long random string"
+JWT_EXPIRES_IN="8h"
+CLIENT_URL="http://localhost:5173"
 ```
- collector (one of three, pick what you have access to)
-        |
-        |  POST /api/events/ingest
-        v
-   manager (server/)  --  Express + SQLite
-        |-- rule engine runs on every event, raises alerts
-        |-- REST API for the dashboard (events, alerts, stats)
-        |-- WebSocket pushes new events/alerts live
-        v
-   dashboard (server/public/index.html)  --  live feed, traffic chart, alerts panel
-```
-
-### The three collectors, and when to use which
-
-| Collector | What it sees | Needs |
-| --- | --- | --- |
-| `collectors/synthetic-monitor.js` | Real responses from real requests *we* make to the site on a timer (uptime + lightweight security checks) | Nothing — works against any public site right now |
-| `collectors/http-proxy-agent.js` | Every real request, in real time, if traffic is routed through it | Control over hosting/origin routing |
-| `collectors/cloudflare-worker/` | Every real request, in real time, at Cloudflare's edge (the site already sits behind Cloudflare) | The site owner attaching this Worker to their zone |
-
-Right now, against the site I'm currently monitoring, only the first collector is actually running — I don't control that site's hosting or Cloudflare zone. The other two are built and documented so they're ready to go the moment that access is granted; that's the honest path to "logs everything happening on the site in real time."
-
-### Device agent — monitoring the machine itself
-
-`collectors/device-agent/` is a separate set of watchers for host activity, not web traffic. Same manager, same dashboard, same rule-engine pattern — just a different kind of event (`source: 'device-*'`).
-
-| Watcher | What it sees | Needs |
-| --- | --- | --- |
-| `process-watch.js` | New processes as they start (command, pid, uid), via `/proc` polling | Nothing for your own processes; root to see other users' |
-| `network-watch.js` | New TCP/UDP connections, via `ss -tunap` polling | Nothing for addresses/ports; root for the owning process name/pid |
-| `auth-watch.js` | SSH logins and `sudo` usage | Reads the systemd journal (`journalctl -f`) if there's no classic `/var/log/auth.log` — works without root either way |
-| `fim-watch.js` | Hash/permission changes to a watched file list (`/etc/passwd`, `/etc/shadow`, `~/.ssh/authorized_keys`, etc.) | Read access to whatever's in `DEVICE_FIM_PATHS` |
-
-Run as root (`sudo npm run device-agent`) for full visibility — process ownership across users, process-attributed network connections. Without root it still works, just scoped to your own activity.
-
-## Rules currently detecting things
-
-**Web traffic**
-- Sensitive/well-known path probes (`/.env`, `/.git/`, `/wp-config.php`, etc.)
-- Known scanner user agents (sqlmap, nikto, nuclei, nmap, ...)
-- SQLi / XSS / path-traversal-looking patterns in the request path
-- Unusual HTTP methods (TRACE, CONNECT, PUT, DELETE)
-- A burst of 4xx/5xx responses from one IP within 60 seconds (scanning/brute-force heuristic)
-
-**Device activity**
-- Process executed from `/tmp`, `/dev/shm`, or `/var/tmp`
-- Command looks like a reverse shell (`nc -e`, `/dev/tcp/`, `bash -i >&`, etc.)
-- Connection involving a commonly-abused port (4444, 1337, 31337, ...)
-- A burst of failed logins from one source within 60 seconds
-- `sudo` usage (logged as a low-severity alert, for visibility not alarm)
-- Any change to a watched sensitive file (high severity) or other watched file (low severity)
-
-See `server/src/rules.js` — it's deliberately short and easy to add to.
-
-## Running it
 
 ```bash
 cd server
 npm install
-cp .env.example .env     # edit TARGET_URL etc.
-npm start                # manager + dashboard on http://localhost:4000
-npm run monitor          # in another terminal: starts polling TARGET_URL
-npm run device-agent     # in another terminal: starts host monitoring (sudo for full visibility)
+npm run db:generate
+npm run db:deploy
+npm run db:seed        # MITRE ATT&CK techniques
+npm run dev            # API on http://localhost:5000
 ```
 
-Open `http://localhost:4000` for the dashboard. The live feed has an all/web/device filter.
+### 2. Frontend
 
-## Roadmap
+```bash
+cd client
+npm install
+npm run dev            # app on http://localhost:5173
+```
 
-- Auth (login, roles) so this isn't wide open once it's deployed anywhere real
-- Incident view: turn an alert into a trackable incident with notes/assignment, not just open/resolved
-- MITRE ATT&CK tagging per alert rule
-- Postgres instead of SQLite if/when this needs to run multi-instance
+### 3. First admin
+
+Register in the app, then run this in `server/`:
+
+```bash
+npm run admin:bootstrap -- you@example.com
+```
+
+### 4. Collector (optional, Linux with systemd)
+
+Register a separate account for it and make it an Analyst on the Users page. Create `collector/.env`:
+
+```ini
+SOCDESK_EMAIL=collector@example.com
+SOCDESK_PASSWORD=that account's password
+```
+
+```bash
+cd collector
+npm start
+```
+
+Your user needs to be in the `adm` or `systemd-journal` group to read the logs. The same applies to the
+System logs page.
+
+## Tests
+
+```bash
+cd server && npm test       # wipes the _test database
+cd collector && npm test
+```
+
+## Project layout
+
+```
+client/      React frontend
+server/      Express API, Prisma schema and tests
+collector/   Log watcher that opens incidents
+```
+
+## Limitations
+
+SOCDesk is built to run on your own machine. It has no production deployment setup, and the collector
+covers only SSH and `sudo`. Signed-in sessions stay valid until they expire, even after a password change.
+
+## Attribution
+
+Technique data comes from [MITRE ATT&CK](https://attack.mitre.org/). © The MITRE Corporation; see
+`server/prisma/data/NOTICE`.

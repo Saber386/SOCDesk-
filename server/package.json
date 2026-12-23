@@ -1,22 +1,37 @@
 {
-  "name": "socdesk-server",
-  "version": "0.1.0",
-  "description": "SOCDesk SIEM-lite: real-time web traffic ingestion, rule-based alerting, and a live dashboard.",
-  "type": "module",
-  "main": "src/server.js",
+  "name": "server",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
   "scripts": {
-    "start": "node src/server.js",
-    "dev": "node --watch src/server.js",
-    "monitor": "node collectors/synthetic-monitor.js",
-    "device-agent": "node collectors/device-agent/index.js"
+    "test": "vitest run",
+    "dev": "tsx watch src/server.js",
+    "start": "tsx src/server.js",
+    "db:generate": "prisma generate --config prisma7.config.ts",
+    "db:migrate": "prisma migrate dev --config prisma7.config.ts",
+    "db:deploy": "prisma migrate deploy --config prisma7.config.ts",
+    "db:seed": "tsx prisma/seed.js",
+    "admin:bootstrap": "tsx scripts/bootstrap-admin.js"
   },
-  "license": "MIT",
+  "keywords": [],
+  "type": "module",
   "dependencies": {
-    "better-sqlite3": "^11.3.0",
-    "cors": "^2.8.5",
-    "dotenv": "^16.4.5",
-    "express": "^4.21.1",
-    "http-proxy": "^1.18.1",
-    "ws": "^8.18.0"
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.9",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.3",
+    "helmet": "^8.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "prisma": "^7.10.1",
+    "supertest": "^7.3.1",
+    "tsx": "^4.23.15",
+    "vitest": "^5.1.0"
   }
 }

@@ -1,0 +1,9 @@
+{
+  "name": "collector",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node collector.js",
+    "test": "node --test"
+  }
+}
