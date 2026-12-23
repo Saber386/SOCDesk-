@@ -56,7 +56,33 @@ New accounts start as Viewer.
 - **Database:** PostgreSQL
 - **Tests:** Vitest and Supertest for the API, `node:test` for the collector
 
-## Getting started
+## Quick start with Docker
+
+Works on Linux, Windows and macOS. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+(or Docker Engine with Compose), then:
+
+```bash
+git clone https://github.com/Saber386/SOCDesk-.git
+cd SOCDesk-
+docker compose up -d --build
+```
+
+Open http://localhost:5000, register, then make yourself admin:
+
+```bash
+docker compose exec app npm run admin:bootstrap -- you@example.com
+```
+
+Sign out and in again to see the admin pages. Each installation has its own database and secret.
+
+- Stop: `docker compose down` (your data is kept; adding `-v` deletes it)
+- Update: `git pull`, then `docker compose up -d --build`
+- Port 5000 already in use (common on macOS): start with `SOCDESK_PORT=8080 docker compose up -d`
+
+The System logs page is not available under Docker. The collector is optional and runs directly on a Linux
+host, as described below.
+
+## Manual setup (for development)
 
 You need Node.js 22 or newer and PostgreSQL.
 
@@ -82,6 +108,8 @@ npm run db:deploy
 npm run db:seed        # MITRE ATT&CK techniques
 npm run dev            # API on http://localhost:5000
 ```
+
+The API accepts connections from this machine only. Set `HOST` in `server/.env` to change that.
 
 ### 2. Frontend
 

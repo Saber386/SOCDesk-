@@ -19,6 +19,12 @@ export async function readLogs({ limit, priority, search }) {
   } catch (error) {
     // journalctl exits with 1 when a search matches nothing.
     if (search && error.code === 1 && !error.stderr) return [];
+    // Containers, Windows and macOS have no systemd journal.
+    if (error.code === "ENOENT") {
+      const unavailable = new Error("System logs are not available in this installation.");
+      unavailable.statusCode = 501;
+      throw unavailable;
+    }
     throw error;
   }
 

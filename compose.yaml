@@ -1,0 +1,30 @@
+services:
+  db:
+    image: docker.io/library/postgres:18
+    environment:
+      POSTGRES_USER: socdesk
+      POSTGRES_PASSWORD: socdesk # reachable only from the app container
+      POSTGRES_DB: socdesk
+    volumes:
+      - db:/var/lib/postgresql
+    restart: unless-stopped
+
+  app:
+    build: .
+    depends_on:
+      - db
+    environment:
+      DATABASE_URL: postgresql://socdesk:socdesk@db:5432/socdesk?schema=public
+      HOST: 0.0.0.0
+      PORT: 5000
+      CLIENT_URL: http://localhost:5000
+    ports:
+      # Published to this computer only.
+      - "127.0.0.1:${SOCDESK_PORT:-5000}:5000"
+    volumes:
+      - appdata:/data
+    restart: unless-stopped
+
+volumes:
+  db:
+  appdata:
