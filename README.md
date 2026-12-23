@@ -1,63 +1,61 @@
 # SOCDesk
 
-Security Operations Center incident management platform: create, investigate,
-assign, track and resolve cybersecurity incidents.
+A small SIEM: it collects real web traffic/security events from a site, stores them, runs a rule engine over them in real time, and shows everything on a live dashboard.
 
-**Status:** Phase 1 (database foundation) complete. The API and UI are not built
-yet. See [PROJECT_STATUS.md](PROJECT_STATUS.md), [ARCHITECTURE.md](ARCHITECTURE.md)
-and [docs/API.md](docs/API.md).
+**Status:** working first version. Manager (ingest API + rule engine + dashboard) is live and tested end to end against a real site. No authentication/incident-assignment layer yet — see **Roadmap** below for what's next.
 
-Stack: React, Vite, Tailwind CSS (client, planned) · Node.js, Express (server,
-planned) · PostgreSQL and Prisma 7 · JWT and bcrypt · Zod.
+Built the same way as my [Wazuh SIEM lab](https://github.com/Saber386/SIEM_Lab_with_Wazuh), but for a public website instead of endpoints: a central manager that ingests events from agents/collectors, detects things with rules, and visualizes it live.
 
-## Prerequisites
+## How it's put together
 
-- Node.js **22.18 or newer** (`.nvmrc` says 22)
-- PostgreSQL 16, either local or through Docker
+```
+ collector (one of three, pick what you have access to)
+        |
+        |  POST /api/events/ingest
+        v
+   manager (server/)  --  Express + SQLite
+        |-- rule engine runs on every event, raises alerts
+        |-- REST API for the dashboard (events, alerts, stats)
+        |-- WebSocket pushes new events/alerts live
+        v
+   dashboard (server/public/index.html)  --  live feed, traffic chart, alerts panel
+```
 
-## Setup
+### The three collectors, and when to use which
+
+| Collector | What it sees | Needs |
+| --- | --- | --- |
+| `collectors/synthetic-monitor.js` | Real responses from real requests *we* make to the site on a timer (uptime + lightweight security checks) | Nothing \u2014 works against any public site right now |
+| `collectors/http-proxy-agent.js` | Every real request, in real time, if traffic is routed through it | Control over hosting/origin routing |
+| `collectors/cloudflare-worker/` | Every real request, in real time, at Cloudflare's edge (the site already sits behind Cloudflare) | The site owner attaching this Worker to their zone |
+
+Right now, against the site I'm currently monitoring, only the first collector is actually running \u2014 I don't control that site's hosting or Cloudflare zone. The other two are built and documented so they're ready to go the moment that access is granted; that's the honest path to "logs everything happening on the site in real time."
+
+## Rules currently detecting things
+
+- Sensitive/well-known path probes (`/.env`, `/.git/`, `/wp-config.php`, etc.)
+- Known scanner user agents (sqlmap, nikto, nuclei, nmap, ...)
+- SQLi / XSS / path-traversal-looking patterns in the request path
+- Unusual HTTP methods (TRACE, CONNECT, PUT, DELETE)
+- A burst of 4xx/5xx responses from one IP within 60 seconds (scanning/brute-force heuristic)
+
+See `server/src/rules.js` \u2014 it's deliberately short and easy to add to.
+
+## Running it
 
 ```bash
 cd server
 npm install
-cp .env.example .env        # then edit .env: set real passwords and a JWT secret
+cp .env.example .env     # edit TARGET_URL etc.
+npm start                # manager + dashboard on http://localhost:4000
+npm run monitor          # in another terminal: starts polling TARGET_URL
 ```
 
-**Database, option A: Docker**
+Open `http://localhost:4000` for the dashboard.
 
-```bash
-# from the repo root
-docker compose --env-file server/.env up -d db
-```
+## Roadmap
 
-**Database, option B: local PostgreSQL.** Create a role and two databases that
-match `DATABASE_URL` and `TEST_DATABASE_URL` in `.env`.
-
-```bash
-cd server
-npm run db:generate         # generate the Prisma client (gitignored)
-npm run db:migrate          # apply migrations
-npm run db:seed             # Admin from env, demo users, MITRE techniques, demo incidents
-npm run verify:phase1       # expect: 28/28 checks passed
-```
-
-## Seeded accounts
-
-| Role | Email (default) | Password |
-|---|---|---|
-| Admin | `admin@socdesk.local` | `SEED_ADMIN_PASSWORD` in `.env` |
-| Analyst | `analyst@socdesk.local` (plus two more analysts) | `SEED_ANALYST_PASSWORD` |
-| Viewer | `viewer@socdesk.local` | `SEED_VIEWER_PASSWORD` |
-
-Demo accounts and incidents are created only when `SEED_DEMO_DATA=true`
-(default outside production). The seed refuses placeholder passwords in
-production. Public registration always creates a Viewer.
-
-## Security notes
-
-- Secrets live only in `server/.env` (gitignored). `.env.example` holds placeholders.
-- Passwords are hashed with bcrypt (cost 12).
-- **Token storage trade-off:** the JWT will be kept in `localStorage` for the MVP
-  (8 hour expiry). Any XSS bug could read it. Mitigations are helmet, React's
-  default output escaping and the short expiry; httpOnly cookies are the upgrade
-  path. Passwords and secrets are never stored in the browser.
+- Auth (login, roles) so this isn't wide open once it's deployed anywhere real
+- Incident view: turn an alert into a trackable incident with notes/assignment, not just open/resolved
+- MITRE ATT&CK tagging per alert rule
+- Postgres instead of SQLite if/when this needs to run multi-instance
