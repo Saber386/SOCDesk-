@@ -1,0 +1,192 @@
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  ANALYST
+  VIEWER
+}
+
+enum Severity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum IncidentStatus {
+  OPEN
+  INVESTIGATING
+  CONTAINED
+  RESOLVED
+}
+
+enum IncidentType {
+  PHISHING
+  MALWARE
+  DDOS
+  BRUTE_FORCE
+  SUSPICIOUS_ACTIVITY
+  DATA_EXFILTRATION
+  INSIDER_THREAT
+  OTHER
+}
+
+enum CommentKind {
+  COMMENT
+  NOTE
+}
+
+enum ActivityAction {
+  USER_REGISTERED
+  USER_LOGIN
+  USER_UPDATED
+  ROLE_CHANGED
+  INCIDENT_CREATED
+  INCIDENT_UPDATED
+  INCIDENT_STATUS_CHANGED
+  INCIDENT_ASSIGNED
+  INCIDENT_DELETED
+  COMMENT_ADDED
+  NOTE_ADDED
+  BOOKMARK_ADDED
+  BOOKMARK_REMOVED
+  MITRE_TECHNIQUE_LINKED
+  MITRE_TECHNIQUE_UNLINKED
+}
+
+model User {
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @unique
+  passwordHash  String
+  role          Role     @default(VIEWER)
+  isActive      Boolean  @default(true)
+  avatarUrl     String?
+  jobTitle      String?
+  department    String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  reportedIncidents  Incident[]        @relation("IncidentReporter")
+  assignedIncidents  Incident[]        @relation("IncidentAssignee")
+  comments           IncidentComment[]
+  bookmarks          Bookmark[]
+  activityLogs       ActivityLog[]
+}
+
+model Incident {
+  id                String         @id @default(cuid())
+  referenceNumber   Int            @unique @default(autoincrement())
+  title             String
+  description       String         @db.Text
+  severity          Severity
+  status            IncidentStatus @default(OPEN)
+  type              IncidentType
+  source            String?
+  affectedAsset     String?
+  sourceIp          String?
+  destinationIp     String?
+  detectionSource   String?
+  remediationNotes  String?        @db.Text
+  reporterId        String
+  assigneeId        String?
+  resolvedAt        DateTime?
+  deletedAt         DateTime?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  reporter    User               @relation("IncidentReporter", fields: [reporterId], references: [id])
+  assignee    User?              @relation("IncidentAssignee", fields: [assigneeId], references: [id])
+  comments    IncidentComment[]
+  bookmarks   Bookmark[]
+  techniques  IncidentTechnique[]
+  activityLogs ActivityLog[]
+
+  @@index([status, severity])
+  @@index([reporterId])
+  @@index([assigneeId])
+  @@index([createdAt])
+  @@index([deletedAt])
+  @@index([sourceIp])
+  @@index([destinationIp])
+}
+
+model IncidentComment {
+  id         String      @id @default(cuid())
+  content    String      @db.Text
+  kind       CommentKind @default(COMMENT)
+  incidentId String
+  authorId   String
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  author   User     @relation(fields: [authorId], references: [id])
+
+  @@index([incidentId, createdAt])
+  @@index([authorId])
+}
+
+model Bookmark {
+  id         String   @id @default(cuid())
+  userId     String
+  incidentId String
+  createdAt  DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, incidentId])
+  @@index([userId])
+}
+
+model MitreTechnique {
+  id             String   @id
+  name           String
+  description    String   @db.Text
+  tactics        String[]
+  platforms      String[]
+  isSubtechnique Boolean  @default(false)
+  url            String?
+  createdAt      DateTime @default(now())
+
+  incidents IncidentTechnique[]
+}
+
+model IncidentTechnique {
+  id          String   @id @default(cuid())
+  incidentId  String
+  techniqueId String
+  createdAt   DateTime @default(now())
+
+  incident  Incident       @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  technique MitreTechnique @relation(fields: [techniqueId], references: [id])
+
+  @@unique([incidentId, techniqueId])
+  @@index([techniqueId])
+}
+
+model ActivityLog {
+  id         String         @id @default(cuid())
+  action     ActivityAction
+  details    Json?
+  userId     String?
+  incidentId String?
+  createdAt  DateTime       @default(now())
+
+  user     User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  incident Incident? @relation(fields: [incidentId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@index([incidentId, createdAt])
+  @@index([action])
+}
