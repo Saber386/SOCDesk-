@@ -5,11 +5,13 @@ import app from "./app.js";
 import { connectDatabase, disconnectDatabase } from "./config/database.js";
 
 const PORT = process.env.PORT || 5000;
+// Only this machine can connect unless HOST says otherwise.
+const HOST = process.env.HOST || "127.0.0.1";
 
 async function startServer() {
   await connectDatabase();
 
-  const server = app.listen(PORT, () => {
+  const server = app.listen(PORT, HOST, () => {
     console.log(`SOCDesk API running at http://localhost:${PORT}`);
   });
 
