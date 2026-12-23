@@ -1,8 +1,23 @@
 # SOCDesk
 
+[![CI](https://github.com/Saber386/SOCDesk-/actions/workflows/ci.yml/badge.svg)](https://github.com/Saber386/SOCDesk-/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 A small incident management platform for a security operations centre (SOC). Analysts record incidents,
 investigate them together, map them to MITRE ATT&CK and keep an audit trail. An optional collector opens
 incidents automatically from a Linux machine's logs.
+
+## Screenshots
+
+![Dashboard with incident counts by status, severity and type](docs/screenshots/dashboard.png)
+
+| Incident list | Incident detail |
+| --- | --- |
+| ![Incident list with filters](docs/screenshots/incidents.png) | ![Incident with ATT&CK technique, comments and activity](docs/screenshots/incident.png) |
+
+![Audit log](docs/screenshots/audit.png)
+
+The screenshots show made-up demo data.
 
 ## Features
 
@@ -163,6 +178,10 @@ collector/   Log watcher that opens incidents
 
 SOCDesk is built to run on your own machine. It has no production deployment setup, and the collector
 covers only SSH and `sudo`. Signed-in sessions stay valid until they expire, even after a password change.
+
+## License
+
+[MIT](LICENSE)
 
 ## Attribution
 
