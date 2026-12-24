@@ -3,9 +3,16 @@
 [![CI](https://github.com/Saber386/SOCDesk-/actions/workflows/ci.yml/badge.svg)](https://github.com/Saber386/SOCDesk-/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-A small incident management platform for a security operations centre (SOC). Analysts record incidents,
-investigate them together, map them to MITRE ATT&CK and keep an audit trail. An optional collector opens
-incidents automatically from a Linux machine's logs.
+**Incident management for a security operations centre, from failed login to closed case.**
+
+SOCDesk lets analysts record incidents, investigate them together, map them to MITRE ATT&CK and keep an audit trail. An optional collector watches a Linux machine's logs and opens incidents by itself.
+
+- **Automatic detection:** repeated failed SSH or `sudo` attempts become incidents tagged with ATT&CK techniques
+- **Enforced access control:** Viewer, Analyst and Admin roles, checked by the API
+- **Accountability:** activity history on every incident and a system-wide audit log
+- **One command to run:** `docker compose up -d --build`
+
+[Screenshots](#screenshots) · [Features](#features) · [Quick start](#quick-start-with-docker) · [More of my work](https://github.com/Saber386)
 
 ## Screenshots
 
