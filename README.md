@@ -11,6 +11,7 @@ SOCDesk lets analysts record incidents, investigate them together, map them to M
 - **Enforced access control:** Viewer, Analyst and Admin roles, checked by the API
 - **Accountability:** activity history on every incident and a system-wide audit log
 - **One command to run:** `docker compose up -d --build`
+- **AI assistant:** ask about your incidents in plain English with my second project, [TriageLocal](https://github.com/Saber386/TriageLocal). It runs on your own computer and only reads incidents
 
 [Screenshots](#screenshots) · [Features](#features) · [Quick start](#quick-start-with-docker) · [More of my work](https://github.com/Saber386)
 
